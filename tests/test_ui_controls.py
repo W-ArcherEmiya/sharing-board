@@ -93,10 +93,12 @@ class UIControlsTestCase(unittest.TestCase):
 
     def test_file_metadata_uses_direction_specific_compact_format(self) -> None:
         script = (PROJECT_ROOT / "static" / "script.js").read_text(encoding="utf-8")
-        self.assertIn('[formatBytes(size), "已发送"]', script)
+        self.assertIn('[formatBytes(size), entry.fileStatus || "已发送"]', script)
         self.assertIn('[formatBytes(size)]', script)
+        self.assertIn('entry.fileStatus = "已下载";', script)
         self.assertNotIn("entry.createdAt", script)
         self.assertIn('entry.meta.textContent = parts.join(" ");', script)
+        self.assertNotIn("file-status-pill", script)
         self.assertNotIn("发送至另一台设备", script)
         self.assertNotIn("`来自 ${normalized.nickname}`", script)
         self.assertNotIn("`${formatBytes(size)} · 未下载`", script)

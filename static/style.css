@@ -2249,7 +2249,7 @@ button.is-loading::after {
     font-weight: 600;
 }
 
-.received-file-info > span:not(.file-context):not(.file-status-pill) {
+.received-file-info > span:not(.file-context) {
     grid-column: 2;
     grid-row: 1;
     color: var(--text-secondary);
@@ -2656,17 +2656,11 @@ button.is-loading::after {
         grid-template-columns: minmax(0, 1fr);
     }
 
-    .received-file-info > span:not(.file-context):not(.file-status-pill),
+    .received-file-info > span:not(.file-context),
     .received-file-info .file-context {
         grid-column: 1;
         grid-row: auto;
         white-space: normal;
-    }
-
-    .received-file-info .file-status-pill {
-        grid-column: 1;
-        grid-row: auto;
-        justify-self: start;
     }
 
     .composer-shell {
@@ -3485,24 +3479,6 @@ button.is-loading::after {
     color: var(--text-secondary);
     font-size: 12px;
     white-space: nowrap;
-}
-
-.received-file-info .file-status-pill {
-    grid-column: 2;
-    grid-row: 1;
-    align-self: start;
-    padding: 3px 7px;
-    border-radius: var(--radius-unified);
-    background: rgba(var(--accent-rgb), 0.1);
-    color: var(--accent);
-    font-size: 11px;
-    font-weight: 700;
-    line-height: 1.2;
-    white-space: nowrap;
-}
-
-.received-file-info .file-status-pill[hidden] {
-    display: none;
 }
 
 @media (max-width: 639px) {

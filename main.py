@@ -32,7 +32,7 @@ MAX_CONNECTIONS = 128
 MAX_ROOM_CONNECTIONS = 16
 ROOM_CACHE_TTL_SECONDS = 30 * 60
 ROOM_CLEANUP_INTERVAL_SECONDS = 60
-APP_VERSION = "1.6.2"
+APP_VERSION = "1.6.3"
 ASSET_VERSION = str(int(time.time()))
 BASE_DIR = Path(__file__).resolve().parent
 
@@ -286,6 +286,29 @@ class ConnectionManager:
             }
         )
 
+    async def notify_file_downloaded(self, websocket: WebSocket, transfer_id: str) -> None:
+        room = self._require_room_for(websocket)
+        file_transfer = room.file_transfer
+        if file_transfer is None or not secrets.compare_digest(file_transfer.transfer_id, transfer_id):
+            raise ValueError("transfer_mismatch")
+        if not file_transfer.completed:
+            raise ValueError("transfer_incomplete")
+
+        self._touch(room)
+        for connection in list(room.connections):
+            if id(connection) != file_transfer.sender_connection_id or connection == websocket:
+                continue
+            try:
+                await connection.send_json(
+                    {
+                        "type": "file_downloaded",
+                        "transfer_id": file_transfer.transfer_id,
+                    }
+                )
+            except Exception:
+                await self.disconnect(connection)
+            break
+
     async def broadcast_to_room(
         self, room: RoomState, message: str, exclude: Optional[WebSocket] = None
     ) -> None:
@@ -467,6 +490,10 @@ def validate_resume_request(message: dict) -> bool:
     )
 
 
+def validate_file_downloaded(message: dict) -> bool:
+    return is_bounded_non_empty_string(message.get("transfer_id"), MAX_IDENTIFIER_LENGTH)
+
+
 def is_allowed_websocket_origin(websocket: WebSocket) -> bool:
     origin = websocket.headers.get("origin")
     if not origin:
@@ -635,6 +662,22 @@ async def websocket_endpoint(websocket: WebSocket) -> None:
                     )
                 continue
 
+            if message_type == "file_downloaded":
+                if not validate_file_downloaded(message):
+                    await websocket.send_json({"type": "error", "message": "下载确认格式无效"})
+                    continue
+
+                try:
+                    await manager.notify_file_downloaded(
+                        websocket,
+                        transfer_id=message["transfer_id"],
+                    )
+                except ValueError as error:
+                    await websocket.send_json(
+                        {"type": "error", "message": resolve_transfer_error_message(error)}
+                    )
+                continue
+
             await websocket.send_json({"type": "error", "message": "不支持的消息类型"})
     except WebSocketDisconnect:
         pass
@@ -654,6 +697,8 @@ def resolve_transfer_error_message(error: ValueError) -> str:
         return "当前连接数量已达安全上限"
     if error_code == "chunk_index":
         return "文件分片索引超出范围"
+    if error_code == "transfer_incomplete":
+        return "文件尚未传输完成"
     return "传输状态已变化，请重新选择文件"
 
 
