@@ -1049,6 +1049,8 @@ function addDownloadableFile(
     link.append(entry.kindIcon);
     link.addEventListener("click", () => {
         entry.card.classList.add("downloaded");
+        entry.status.textContent = "已下载";
+        entry.status.hidden = false;
         hideTransferSummary();
         logEl.textContent = "";
     });
@@ -1114,7 +1116,10 @@ function ensureTransferItem(
     title.title = fileName;
     const meta = document.createElement("span");
     meta.className = "file-meta-line";
-    info.append(title, meta);
+    const status = document.createElement("span");
+    status.className = "file-status-pill";
+    status.hidden = true;
+    info.append(title, meta, status);
 
     const actions = document.createElement("div");
     actions.className = "received-file-actions";
@@ -1149,6 +1154,7 @@ function ensureTransferItem(
         senderName,
         title,
         meta,
+        status,
         direction,
         size,
         actions,
