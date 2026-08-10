@@ -412,6 +412,11 @@ function connect() {
             return;
         }
 
+        if (message.type === "file_downloaded") {
+            markTransferItemDownloaded(message.transfer_id);
+            return;
+        }
+
         if (message.type === "file_resume_state") {
             await handleResumeState(message);
             return;
@@ -1049,8 +1054,7 @@ function addDownloadableFile(
     link.append(entry.kindIcon);
     link.addEventListener("click", () => {
         entry.card.classList.add("downloaded");
-        entry.status.textContent = "已下载";
-        entry.status.hidden = false;
+        sendFileDownloadedNotice(transferId);
         hideTransferSummary();
         logEl.textContent = "";
     });
@@ -1116,10 +1120,7 @@ function ensureTransferItem(
     title.title = fileName;
     const meta = document.createElement("span");
     meta.className = "file-meta-line";
-    const status = document.createElement("span");
-    status.className = "file-status-pill";
-    status.hidden = true;
-    info.append(title, meta, status);
+    info.append(title, meta);
 
     const actions = document.createElement("div");
     actions.className = "received-file-actions";
@@ -1154,9 +1155,9 @@ function ensureTransferItem(
         senderName,
         title,
         meta,
-        status,
         direction,
         size,
+        fileStatus: direction === "outgoing" ? "已发送" : "",
         actions,
         kindIcon,
         progressBar,
@@ -1194,6 +1195,19 @@ function updateTransferItemProgress(
     entry.card.classList.toggle("complete", nextProgress >= 100);
 }
 
+function sendFileDownloadedNotice(transferId) {
+    if (!ws || ws.readyState !== WebSocket.OPEN || !transferId) {
+        return;
+    }
+
+    ws.send(
+        JSON.stringify({
+            type: "file_downloaded",
+            transfer_id: transferId,
+        })
+    );
+}
+
 function updateMatchingTransferItem(fileName, size, progress) {
     for (const [transferId, entry] of transferItems.entries()) {
         if (entry.title.textContent === fileName && entry.size === size) {
@@ -1226,6 +1240,16 @@ function markTransferItemSent(transferId, fileName, size, mimeType = "") {
     entry.element.classList.add("sent");
     entry.actions.replaceChildren(entry.kindIcon);
     updateReceivedFilesVisibility();
+}
+
+function markTransferItemDownloaded(transferId) {
+    const entry = transferItems.get(transferId);
+    if (!entry || entry.direction !== "outgoing") {
+        return;
+    }
+
+    entry.fileStatus = "已下载";
+    updateFileMeta(entry, entry.size);
 }
 
 function removeTransferItem(transferId) {
@@ -1660,7 +1684,7 @@ function updateTransferSender(entry, profile) {
 function updateFileMeta(entry, size) {
     entry.size = size;
     const parts = entry.direction === "outgoing"
-        ? [formatBytes(size), "已发送"]
+        ? [formatBytes(size), entry.fileStatus || "已发送"]
         : [formatBytes(size)];
     entry.meta.textContent = parts.join(" ");
 }

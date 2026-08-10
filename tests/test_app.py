@@ -213,6 +213,47 @@ class AppTestCase(unittest.TestCase):
                 self.assertEqual(completed["status"], "completed")
                 self.assertEqual(completed["received_chunks"], 1)
 
+    def test_receiver_download_notice_updates_sender_only(self) -> None:
+        manifest = {
+            "type": "file_manifest",
+            "transfer_id": "file-download-notice",
+            "upload_token": "upload-download-notice",
+            "total_chunks": 1,
+            "total_size": 6,
+            "chunk_size": 6,
+            "meta_iv": "bWV0YS1pdg==",
+            "meta_data": "bWV0YS1kYXRh",
+        }
+        chunk = {
+            "type": "file_chunk",
+            "transfer_id": "file-download-notice",
+            "upload_token": "upload-download-notice",
+            "index": 0,
+            "iv": "aXYtMA==",
+            "data": "Y2h1bmstMA==",
+        }
+
+        with self.client.websocket_connect("/ws") as sender, self.client.websocket_connect("/ws") as receiver:
+            sender.send_json({"type": "join", "room": "download-notice"})
+            self.assertEqual(sender.receive_json()["type"], "joined")
+            receiver.send_json({"type": "join", "room": "download-notice"})
+            self.assertEqual(receiver.receive_json()["type"], "joined")
+
+            sender.send_json(manifest)
+            self.assertEqual(receiver.receive_json()["type"], "file_manifest")
+            self.assertEqual(sender.receive_json()["status"], "uploading")
+            self.assertEqual(receiver.receive_json()["status"], "uploading")
+
+            sender.send_json(chunk)
+            self.assertEqual(receiver.receive_json()["type"], "file_chunk")
+            self.assertEqual(sender.receive_json()["status"], "completed")
+            self.assertEqual(receiver.receive_json()["status"], "completed")
+
+            receiver.send_json({"type": "file_downloaded", "transfer_id": "file-download-notice"})
+            download_notice = sender.receive_json()
+            self.assertEqual(download_notice["type"], "file_downloaded")
+            self.assertEqual(download_notice["transfer_id"], "file-download-notice")
+
     def test_file_resume_state_after_disconnect(self) -> None:
         manifest = {
             "type": "file_manifest",
