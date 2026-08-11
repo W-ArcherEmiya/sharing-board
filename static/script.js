@@ -412,11 +412,6 @@ function connect() {
             return;
         }
 
-        if (message.type === "file_downloaded") {
-            markTransferItemDownloaded(message.transfer_id);
-            return;
-        }
-
         if (message.type === "file_resume_state") {
             await handleResumeState(message);
             return;
@@ -1054,7 +1049,8 @@ function addDownloadableFile(
     link.append(entry.kindIcon);
     link.addEventListener("click", () => {
         entry.card.classList.add("downloaded");
-        sendFileDownloadedNotice(transferId);
+        entry.fileStatus = "已下载";
+        updateFileMeta(entry, entry.size);
         hideTransferSummary();
         logEl.textContent = "";
     });
@@ -1157,7 +1153,7 @@ function ensureTransferItem(
         meta,
         direction,
         size,
-        fileStatus: direction === "outgoing" ? "已发送" : "",
+        fileStatus: "",
         actions,
         kindIcon,
         progressBar,
@@ -1195,19 +1191,6 @@ function updateTransferItemProgress(
     entry.card.classList.toggle("complete", nextProgress >= 100);
 }
 
-function sendFileDownloadedNotice(transferId) {
-    if (!ws || ws.readyState !== WebSocket.OPEN || !transferId) {
-        return;
-    }
-
-    ws.send(
-        JSON.stringify({
-            type: "file_downloaded",
-            transfer_id: transferId,
-        })
-    );
-}
-
 function updateMatchingTransferItem(fileName, size, progress) {
     for (const [transferId, entry] of transferItems.entries()) {
         if (entry.title.textContent === fileName && entry.size === size) {
@@ -1240,16 +1223,6 @@ function markTransferItemSent(transferId, fileName, size, mimeType = "") {
     entry.element.classList.add("sent");
     entry.actions.replaceChildren(entry.kindIcon);
     updateReceivedFilesVisibility();
-}
-
-function markTransferItemDownloaded(transferId) {
-    const entry = transferItems.get(transferId);
-    if (!entry || entry.direction !== "outgoing") {
-        return;
-    }
-
-    entry.fileStatus = "已下载";
-    updateFileMeta(entry, entry.size);
 }
 
 function removeTransferItem(transferId) {
@@ -1684,8 +1657,8 @@ function updateTransferSender(entry, profile) {
 function updateFileMeta(entry, size) {
     entry.size = size;
     const parts = entry.direction === "outgoing"
-        ? [formatBytes(size), entry.fileStatus || "已发送"]
-        : [formatBytes(size)];
+        ? [formatBytes(size), "已发送"]
+        : entry.fileStatus ? [formatBytes(size), entry.fileStatus] : [formatBytes(size)];
     entry.meta.textContent = parts.join(" ");
 }
 
